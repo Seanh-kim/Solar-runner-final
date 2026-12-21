@@ -1892,8 +1892,8 @@
         if (big) {
           B.bigReady = 0;
           B.bigFlying = 1;
-          burst(PX + 40, by, 16, '#ffb43b', 4.5);
-          addRing(PX + 40, by, 40, '#ff9d3b');
+          burst(PX + 40, by, 16, bigAura(equippedSkin)[1], 4.5);
+          addRing(PX + 40, by, 40, bigAura(equippedSkin)[1]);
           S.shake = 8;
           sfx('bigShot');
         } else {
@@ -2891,8 +2891,8 @@
             feverCheck();
             B.hit = 6;
             if (b.big) {
-              burst(b.x, b.y, 40, '#ffb43b', 6);
-              addRing(b.x, b.y, 80, '#ff9d3b');
+              burst(b.x, b.y, 40, bigAura(b.sk)[1], 6);
+              addRing(b.x, b.y, 80, bigAura(b.sk)[1]);
               S.shake = 14;
               sfx('bigHit');
               S.pops.push({ x: B.x - 20, y: B.y - 80, l: 55, s: `💥 -${dmg}!` });
@@ -5893,6 +5893,62 @@
         ctx.restore();
       }
 
+      // 스킨별 큰 총 오라 색 [rgb, hex]
+      const BIG_AURA = {
+        default: ['255,157,59', '#ffb43b'],
+        spacex: ['235,250,255', '#e6f6ff'],
+        musk: ['255,140,60', '#ff8c3c'],
+        zuckerberg: ['90,220,100', '#5cdc64'],
+        spock: ['125,255,106', '#7dff6a'],
+        vader: ['255,59,92', '#ff3b5c'],
+        et: ['160,235,255', '#a0ebff'],
+        walle: ['200,170,110', '#c8aa6e'],
+        tesla: ['130,220,255', '#82dcff'],
+        einstein: ['190,120,255', '#be78ff'],
+        newton: ['255,80,80', '#ff5050']
+      };
+      function bigAura(sk) { return BIG_AURA[sk] || BIG_AURA.default; }
+
+      // 큰 총 한 발: 스킨의 일반 발사체를 크게 키우고 오라와 꼬리를 더함 (lighter 합성 상태에서 호출됨)
+      function drawBigShot(b) {
+        const sk = b.sk || 'default';
+        const aura = bigAura(sk);
+        if (sk === 'default') {
+          const bg = ctx.createRadialGradient(b.x, b.y, 3, b.x, b.y, 30);
+          bg.addColorStop(0, '#ffffff');
+          bg.addColorStop(0.4, '#ff9d3b');
+          bg.addColorStop(1, 'rgba(255, 60, 0, 0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd36b';
+          ctx.fillRect(b.x - 60, b.y - 6, 70, 12);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(b.x - 50, b.y - 2.5, 55, 5);
+          return;
+        }
+        const pulse = 0.8 + 0.2 * Math.sin(S.t * 0.5);
+        // 오라와 긴 꼬리
+        bGlow(b.x, b.y, 58 * pulse, aura[0], 0.5);
+        const tg = ctx.createLinearGradient(b.x, b.y, b.x - 90, b.y);
+        tg.addColorStop(0, `rgba(${aura[0]}, 0.7)`);
+        tg.addColorStop(1, `rgba(${aura[0]}, 0)`);
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y - 13);
+        ctx.lineTo(b.x - 90, b.y);
+        ctx.lineTo(b.x, b.y + 13);
+        ctx.closePath();
+        ctx.fill();
+        // 본체: 스킨의 일반 발사체를 2.6배로 확대
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(2.6, 2.6);
+        drawShot({ x: 0, y: 0, sk, v: b.v || 0 });
+        ctx.restore();
+      }
+
       // 스킨별 일반 발사체 (lighter 합성 상태에서 호출됨)
       function drawShot(b) {
         const sk = b.sk || 'default';
@@ -6103,18 +6159,7 @@
         ctx.globalCompositeOperation = 'lighter';
         B.bl.forEach(b => {
           if (b.big) {
-            const bg = ctx.createRadialGradient(b.x, b.y, 3, b.x, b.y, 30);
-            bg.addColorStop(0, '#ffffff');
-            bg.addColorStop(0.4, '#ff9d3b');
-            bg.addColorStop(1, 'rgba(255, 60, 0, 0)');
-            ctx.fillStyle = bg;
-            ctx.beginPath();
-            ctx.arc(b.x, b.y, 30, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffd36b';
-            ctx.fillRect(b.x - 60, b.y - 6, 70, 12);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(b.x - 50, b.y - 2.5, 55, 5);
+            drawBigShot(b);
           } else {
             drawShot(b);
           }
