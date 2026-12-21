@@ -468,6 +468,7 @@
     <div class="ov" id="ovQuiz"></div>
     <div class="ov" id="ovEnd"></div>
     <div class="ov" id="ovShop"></div>
+    <div class="ov" id="ovRank"></div>
     <div id="planetIntro"></div>
     <button id="fireBtn" aria-label="발사">🔫<br>발사</button>
     <button id="pauseBtn" aria-label="일시정지">⏸<span class="pt"> 일시정지</span></button>
@@ -601,7 +602,67 @@
         ).join('') || '<div style="text-align:center;opacity:.65">아직 탐사 기록이 없어요</div>';
       }
 
+      // 전체 순위표 화면 (TOP 50, 내 순위 강조, 실시간 갱신)
+      let rankViewOpen = false;
+      function renderFullRankHtml() {
+        const title = isGlobalRank ? '🌐 실시간 글로벌 순위표' : '🏆 내 기기 순위표';
+        const me = normalizeNickKey(nick);
+        const medal = ['🥇', '🥈', '🥉'];
+        const rows = rank.slice(0, 50).map((r, i) => {
+          const mine = me && normalizeNickKey(r.n) === me;
+          return `<div class="rk-row" style="${mine ? 'background:rgba(255,190,66,0.16);border-radius:6px;padding:4px 6px;' : 'padding:4px 6px;'}">
+            <span>${i < 3 ? medal[i] : (i + 1) + '.'} ${escapeHtml(r.n)}${mine ? ' <b style="color:var(--gold)">(나)</b>' : ''}</span>
+            <span style="color:var(--ac);font-weight:700">${r.s}점</span></div>`;
+        }).join('') || '<div style="text-align:center;opacity:.65;padding:10px">아직 탐사 기록이 없어요</div>';
+        let myLine = '';
+        if (me) {
+          const idx = rank.findIndex(r => normalizeNickKey(r.n) === me);
+          if (idx >= 0) {
+            myLine = `<p style="color:var(--gold);font-weight:700;margin:4px 0">내 순위: ${idx + 1}위 / ${rank.length}명 · ${rank[idx].s}점</p>`;
+          } else {
+            myLine = '<p style="opacity:.7;margin:4px 0">아직 내 기록이 없어요. 한 판 달려 보세요!</p>';
+          }
+        }
+        return `
+          <div class="badge">LEADERBOARD</div>
+          <h2>${title}</h2>
+          <p>상위 50명까지 보여줘요 (총 ${rank.length}명)</p>
+          ${myLine}
+          <div class="term-box" style="max-width:480px"><div class="rk">${rows}</div></div>
+          <button id="closeRank">닫기</button>
+        `;
+      }
+
+      function openRank(onClose) {
+        const el = $('ovRank');
+        if (!el) return;
+        rankViewOpen = true;
+        const draw = () => {
+          el.innerHTML = renderFullRankHtml();
+          $('closeRank').onclick = () => {
+            rankViewOpen = false;
+            el.classList.remove('show');
+            el.style.display = 'none';
+            if (onClose) onClose();
+          };
+        };
+        draw();
+        el.style.display = 'flex';
+        el.classList.add('show');
+        el.scrollTop = 0;
+      }
+
       function refreshRankUI() {
+        if (rankViewOpen) {
+          const rv = $('ovRank');
+          if (rv && rv.classList.contains('show')) {
+            const keep = rv.scrollTop;
+            rv.innerHTML = renderFullRankHtml();
+            const cb = $('closeRank');
+            if (cb) cb.onclick = () => { rankViewOpen = false; rv.classList.remove('show'); rv.style.display = 'none'; };
+            rv.scrollTop = keep;
+          }
+        }
         const label = isGlobalRank ? '🌐 실시간 글로벌 순위표 TOP 5' : '🏆 최고 점수 순위표 TOP 5';
         const homeBox = $('rkHome');
         const homeTitle = $('rkHomeTitle');
@@ -1667,10 +1728,14 @@
             <div>
               <button class="go" id="st">미션 시작 (LAUNCH)</button>
               <button class="shop-btn" id="openShopHome">⭐ 별 상점 (${starBank}개 · ${escapeHtml(curSkinObj.name)})</button>
+              <button class="shop-btn" id="openRankHome">🏆 순위표 전체 보기</button>
             </div>
           `;
           homeEl.style.display = 'flex';
           homeEl.classList.add('show');
+
+          const openRankHomeBtn = $('openRankHome');
+          if (openRankHomeBtn) openRankHomeBtn.onclick = () => openRank();
 
           const openShopHomeBtn = $('openShopHome');
           if (openShopHomeBtn) {
@@ -2138,11 +2203,13 @@
             <button class="go" id="ag">다시 도전</button>
             <button id="hm">도감 보기</button>
             <button class="shop-btn" id="openShopEnd">⭐ 별 상점 (${starBank}개)</button>
+            <button class="shop-btn" id="openRankEnd">🏆 순위표 전체 보기</button>
           </div>
         `;
         $('ovEnd').classList.add('show');
         $('ag').onclick = () => { $('ovEnd').classList.remove('show'); reset(); };
         $('hm').onclick = () => { $('ovEnd').classList.remove('show'); home(); };
+        $('openRankEnd').onclick = () => openRank();
         $('openShopEnd').onclick = () => {
           $('ovEnd').classList.remove('show');
           openShop(() => { $('ovEnd').classList.add('show'); });
