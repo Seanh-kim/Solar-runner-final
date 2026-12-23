@@ -335,6 +335,56 @@
       box-shadow: inset 0 0 54px rgba(255, 200, 70, 0.3);
     }
 
+    .rc-wrap { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; overflow: hidden; z-index: 3; }
+    .rc-dot { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; animation: rcFall linear infinite; }
+    @keyframes rcFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(520px) rotate(720deg); opacity: 0; }
+    }
+    .record-banner {
+      font-size: clamp(26px, 7vw, 52px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      margin: 4px auto 2px;
+      background: linear-gradient(90deg, #ffd34d, #fff6b0, #ffb300, #fff6b0, #ffd34d);
+      background-size: 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 24px rgba(255, 200, 60, 0.55);
+      animation: rcPop 0.7s ease-out, rcShine 2s linear infinite;
+    }
+    .record-sub { font-size: clamp(12px, 2.4vw, 16px); color: #ffe08a; font-weight: 700; margin-bottom: 6px; animation: rcPop 0.9s ease-out; }
+    @keyframes rcPop { 0% { transform: scale(0.2); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+    @keyframes rcShine { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+
+    #achToast {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translate(-50%, -140%);
+      z-index: 80;
+      background: linear-gradient(135deg, #3a2a05, #1b1202);
+      border: 2px solid #ffd34d;
+      border-radius: 12px;
+      padding: 8px 16px;
+      color: #fff3c4;
+      font-weight: 800;
+      font-size: clamp(12px, 3.2vw, 16px);
+      text-align: center;
+      box-shadow: 0 0 22px rgba(255, 200, 60, 0.6);
+      transition: transform 0.45s cubic-bezier(.2,1.4,.4,1);
+      pointer-events: none;
+      max-width: 92vw;
+    }
+    #achToast.show { transform: translate(-50%, 0); }
+    .ach-row { display: flex; gap: 8px; align-items: center; text-align: left; padding: 6px; margin: 4px 0; border-radius: 8px; background: rgba(10, 20, 40, 0.7); border: 1px solid rgba(120, 170, 255, 0.25); }
+    .ach-row.done { background: rgba(70, 50, 5, 0.55); border-color: #ffd34d; }
+    .ach-ico { font-size: 24px; width: 34px; text-align: center; flex: none; }
+    .ach-row.lock .ach-ico { filter: grayscale(1); opacity: .5; }
+    .ach-bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 3px; overflow: hidden; }
+    .ach-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #5ce1ff, #8dff9b); }
+
     .dead-banner {
       font-size: clamp(18px, 4vw, 30px);
       font-weight: 900;
@@ -477,6 +527,19 @@
       display: none;
     }
 
+    #soundBtn {
+      position: absolute;
+      top: calc(1% + 30px);
+      left: 66.5%;
+      min-width: 0;
+      margin: 0;
+      padding: 2px 8px;
+      line-height: 1.2;
+      font-size: clamp(9px, 1.5vw, 13px);
+      z-index: 15;
+      display: none;
+    }
+
     #fireBtn {
       position: absolute;
       right: 3%;
@@ -510,7 +573,7 @@
     }
 
     @media (max-width: 560px) {
-      #pauseBtn .pt {
+      #pauseBtn .pt, #soundBtn .pt {
         display: none;
       }
     }
@@ -539,9 +602,13 @@
     <div class="ov" id="ovRank"></div>
     <div class="ov" id="ovPractice"></div>
     <div class="ov" id="ovHelp"></div>
+    <div class="ov" id="ovChat"></div>
+    <div class="ov" id="ovAch"></div>
+    <div id="achToast"></div>
     <div id="planetIntro"></div>
     <button id="fireBtn" aria-label="발사">🔫<br>발사</button>
     <button id="pauseBtn" aria-label="일시정지">⏸<span class="pt"> 일시정지</span></button>
+    <button id="soundBtn" aria-label="소리 켜기/끄기">🔊<span class="pt"> 소리 켬</span></button>
     <div class="ov" id="ovPause"></div>
   </div>
   <small>짧은 터치 (&lt;0.2초) · SPACE · ↑ · W: 점프 (공중 2단 점프) · 0.2초 꾹 누르기 · ↓ · S: 슬라이드 (공중 급하강) · 별 조각 놓쳐도 콤보 유지 · [M]: 사운드 ON/OFF</small>
@@ -582,7 +649,7 @@
       }
 
       // 아이디별 개인 저장 데이터(도감·카드·별·스킨)는 아이디마다 따로 저장
-      const PROFILE_KEYS = ['cards', 'codexLog', 'starBank', 'ownedSkins', 'equippedSkin', 'bossClear'];
+      const PROFILE_KEYS = ['cards', 'codexLog', 'starBank', 'ownedSkins', 'equippedSkin', 'bossClear', 'achv', 'astats'];
       function profileKey(key) {
         const who = String(nick || '').trim().toLowerCase();
         return (PROFILE_KEYS.includes(key) && who) ? key + '::' + who : key;
@@ -674,6 +741,252 @@
 
       // 전체 순위표 화면 (TOP 50, 내 순위 강조, 실시간 갱신)
       let rankViewOpen = false;
+
+      /* =========================================================================
+       * 전체 채팅방 (Firebase Firestore) - 최근 50개 메시지, 금지어·링크·전화번호 필터, 도배 방지
+       * ========================================================================= */
+      const CHAT_BAD = ['시발', '씨발', '씨빨', '시빨', '병신', '븅신', '개새끼', '좆', '존나', '지랄', '미친놈', '미친년', '닥쳐', '엿먹', '창녀', '섹스', '야동', 'fuck', 'shit', 'bitch', 'sex'];
+      let chatUnsub = null;
+      let chatLastSend = 0;
+      let chatLastText = '';
+
+      function chatColRef() {
+        return db.collection('artifacts').doc(appId).collection('public').doc('data').collection('chat');
+      }
+
+      // 금지어는 *** 로 가리고, 링크/전화번호가 있으면 보내지 못하게 함
+      function chatClean(text) {
+        const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+        if (!t) return { err: '' };
+        if (/https?:|www\.|\.(com|net|kr|io|me|xyz|co)\b|카톡|오픈채팅|@/i.test(t)) return { err: '링크나 연락처는 보낼 수 없어요.' };
+        if (/\d[\d\s\-.]{7,}\d/.test(t)) return { err: '전화번호 같은 개인정보는 보낼 수 없어요.' };
+        let out = t;
+        const squeezed = t.toLowerCase().replace(/[\s.\-_*~!?]/g, '');
+        if (CHAT_BAD.some(w => squeezed.includes(w))) {
+          CHAT_BAD.forEach(w => {
+            const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+            out = out.replace(re, '*'.repeat(w.length));
+          });
+          if (CHAT_BAD.some(w => out.toLowerCase().replace(/[\s.\-_*~!?]/g, '').includes(w))) return { err: '바른 말을 써 주세요 🙏' };
+        }
+        return { text: out };
+      }
+
+      function closeChat() {
+        if (chatUnsub) { try { chatUnsub(); } catch (err) { /* 무시 */ } chatUnsub = null; }
+        const el = $('ovChat');
+        if (el) { el.classList.remove('show'); el.style.display = 'none'; }
+      }
+
+      function openChat() {
+        const el = $('ovChat');
+        if (!el) return;
+        const ready = isGlobalRank && db && fbUser;
+        el.innerHTML = `
+          <div class="badge">GLOBAL CHAT</div>
+          <h2>💬 전체 채팅</h2>
+          <p style="font-size:12px;opacity:.8;margin:2px 0">모두가 함께 쓰는 방이에요. 바른 말, 서로 존중해요! (최근 50개만 보여요)</p>
+          <div class="term-box" style="max-width:480px;margin:6px auto">
+            <div id="chatList" style="height:240px;overflow-y:auto;text-align:left;font-size:13px;line-height:1.5"></div>
+          </div>
+          <div id="chatErr" style="color:#ff8b9a;font-size:12px;min-height:16px"></div>
+          <div style="display:flex;gap:6px;max-width:480px;margin:0 auto 6px">
+            <input id="chatIn" maxlength="100" placeholder="메시지 입력 (100자)" autocomplete="off" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--ac);background:#0a1626;color:#fff;font-size:14px">
+            <button class="go" id="chatSend" style="margin:0;min-width:64px">보내기</button>
+          </div>
+          <button id="chatClose">닫기</button>
+        `;
+        el.style.display = 'flex';
+        el.classList.add('show');
+        el.scrollTop = 0;
+        $('chatClose').onclick = closeChat;
+        const listEl = $('chatList');
+        const errEl = $('chatErr');
+        if (!ready) {
+          listEl.innerHTML = '<div style="text-align:center;opacity:.75;padding:20px 8px">채팅은 인터넷에 올린 버전(GitHub Pages)에서만 쓸 수 있어요.<br>순위표가 🌐 글로벌로 표시될 때 사용 가능해요.</div>';
+          $('chatSend').disabled = true;
+          $('chatIn').disabled = true;
+          return;
+        }
+        const me = normalizeNickKey(nick);
+        const render = docs => {
+          const near = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 60;
+          listEl.innerHTML = docs.map(d => {
+            const m = d.data({ serverTimestamps: 'estimate' });
+            const mine = normalizeNickKey(m.n) === me;
+            let tm = '';
+            try {
+              const dt = m.ts && m.ts.toDate ? m.ts.toDate() : null;
+              if (dt) tm = String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
+            } catch (err) { /* 무시 */ }
+            return `<div style="padding:3px 4px;${mine ? 'background:rgba(255,190,66,0.14);border-radius:6px;' : ''}"><b style="color:${mine ? 'var(--gold)' : 'var(--ac)'}">${escapeHtml(m.n)}</b> <span style="opacity:.45;font-size:10px">${tm}</span><br>${escapeHtml(m.t)}</div>`;
+          }).join('') || '<div style="text-align:center;opacity:.6;padding:20px 8px">아직 메시지가 없어요. 첫 인사를 남겨 보세요! 👋</div>';
+          if (near || !listEl.dataset.init) { listEl.scrollTop = listEl.scrollHeight; listEl.dataset.init = '1'; }
+        };
+        try {
+          chatUnsub = chatColRef().orderBy('ts', 'desc').limit(50).onSnapshot(
+            snap => render(snap.docs.slice().reverse()),
+            err => { errEl.textContent = '채팅을 불러오지 못했어요. (Firebase 규칙에 채팅 허용이 필요해요)'; }
+          );
+        } catch (err) {
+          errEl.textContent = '채팅을 불러오지 못했어요.';
+        }
+        const send = async () => {
+          const inp = $('chatIn');
+          errEl.textContent = '';
+          const r = chatClean(inp.value);
+          if (r.err !== undefined && !r.text) { errEl.textContent = r.err; return; }
+          const now = Date.now();
+          if (now - chatLastSend < 3000) { errEl.textContent = '너무 빨라요! 3초 뒤에 다시 보내 주세요.'; return; }
+          if (r.text === chatLastText) { errEl.textContent = '같은 말을 반복할 수는 없어요.'; return; }
+          chatLastSend = now;
+          chatLastText = r.text;
+          inp.value = '';
+          try {
+            await chatColRef().add({
+              n: String(nick).slice(0, 20),
+              t: r.text,
+              ts: firebase.firestore.FieldValue.serverTimestamp(),
+              uid: fbUser.uid
+            });
+          } catch (err) {
+            errEl.textContent = '보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
+          }
+        };
+        $('chatSend').onclick = send;
+        $('chatIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } });
+      }
+
+
+      /* =========================================================================
+       * 업적 시스템 - 달성하면 별(⭐) 보상, 아이디별로 저장
+       * ========================================================================= */
+      const AS = k => astats[k] || 0;
+      const ACH = [
+        { id: 'run1', ico: '🚀', n: '첫 출발', d: '게임을 1번 시작하기', r: 20, v: () => AS('runs'), g: 1 },
+        { id: 'mob10', ico: '👾', n: '몹 사냥꾼', d: '몹을 10마리 밟아서 처치', r: 30, v: () => AS('mobs'), g: 10 },
+        { id: 'mob100', ico: '💥', n: '몹 소탕 대장', d: '몹을 총 100마리 처치', r: 100, v: () => AS('mobs'), g: 100 },
+        { id: 'boss1', ico: '🏆', n: '첫 보스 격파', d: '보스를 1마리 격파', r: 50, v: () => clearedBossCount(), g: 1 },
+        { id: 'boss4', ico: '🥈', n: '보스 사냥꾼', d: '서로 다른 보스 4마리 격파', r: 120, v: () => clearedBossCount(), g: 4 },
+        { id: 'boss8', ico: '🥇', n: '태양계 정복자', d: '8개 행성 보스를 모두 격파', r: 250, v: () => clearedBossCount(), g: 8 },
+        { id: 'boss9', ico: '🌌', n: '지자 소멸', d: '삼체 행성의 보스 지자 격파', r: 300, v: () => (clearedStages().has(8) ? 1 : 0), g: 1 },
+        { id: 'combo50', ico: '🔥', n: '콤보 시작', d: '한 판에 50콤보 달성', r: 30, v: () => bestComboNow(), g: 50 },
+        { id: 'combo100', ico: '⚡', n: '콤보 마스터', d: '한 판에 100콤보 달성', r: 60, v: () => bestComboNow(), g: 100 },
+        { id: 'combo300', ico: '🌟', n: '콤보 전설', d: '한 판에 300콤보 달성', r: 150, v: () => bestComboNow(), g: 300 },
+        { id: 'fever1', ico: '🎆', n: '피버 입문', d: 'FEVER TIME을 처음 발동', r: 30, v: () => AS('fevers'), g: 1 },
+        { id: 'fever5', ico: '🎇', n: '피버 중독', d: '한 판에 FEVER TIME 5번 발동', r: 100, v: () => Math.max(AS('feverRun'), (S && S.feverN) || 0), g: 5 },
+        { id: 'big1', ico: '🔫', n: '큰 한 방', d: '큰 총을 처음 발사', r: 30, v: () => AS('big'), g: 1 },
+        { id: 'qz3', ico: '❓', n: '척척박사', d: '퀴즈 3연속 정답', r: 40, v: () => Math.max(AS('quizBest'), (S && S.quizStreak) || 0), g: 3 },
+        { id: 'qz5', ico: '🧠', n: '과학 천재', d: '퀴즈 5연속 정답', r: 80, v: () => Math.max(AS('quizBest'), (S && S.quizStreak) || 0), g: 5 },
+        { id: 'qz30', ico: '📚', n: '퀴즈 박사', d: '퀴즈 정답 총 30개', r: 100, v: () => AS('quizOk'), g: 30 },
+        { id: 'dex10', ico: '📘', n: '도감 수집가', d: '도감 아이템 10개 수집', r: 50, v: () => codexLog.length, g: 10 },
+        { id: 'dex20', ico: '📗', n: '도감 탐험가', d: '도감 아이템 20개 수집', r: 100, v: () => codexLog.length, g: 20 },
+        { id: 'dex40', ico: '📙', n: '도감 완성', d: '도감 아이템 40개 모두 수집', r: 300, v: () => codexLog.length, g: 40 },
+        { id: 'nohit', ico: '🛡️', n: '무적의 탐험가', d: '하트를 잃지 않고 한 행성 클리어', r: 100, v: () => AS('noHit'), g: 1 },
+        { id: 'score5k', ico: '💯', n: '5천 점 돌파', d: '한 판에 5000점 달성', r: 60, v: () => bestScoreNow(), g: 5000 },
+        { id: 'score20k', ico: '👑', n: '2만 점 돌파', d: '한 판에 20000점 달성', r: 150, v: () => bestScoreNow(), g: 20000 },
+        { id: 'raccoon40', ico: '🦝', n: '수성 보스와의 대치', d: '수성 보스를 쓰러뜨리지 않고 40초 동안 맞서 버티기 (보상: 바위 너구리 스킨)', r: 0, skin: 'rockraccoon', v: () => AS('mercuryBest'), g: 40 },
+        { id: 'star500', ico: '⭐', n: '별 부자', d: '별 조각을 총 500개 모으기', r: 100, v: () => AS('stars'), g: 500 }
+      ];
+      function clearedBossCount() {
+        let n = 0;
+        clearedStages().forEach(i => { if (i >= 0 && i <= 7) n++; });
+        return n;
+      }
+      function bestComboNow() { return Math.max(AS('bestCombo'), (S && S.best) || 0); }
+      function bestScoreNow() { return Math.max(AS('bestScore'), Math.round((S && S.score) || 0)); }
+
+      function bump(key, n = 1) {
+        astats[key] = (astats[key] || 0) + n;
+        astatsDirty = true;
+      }
+
+      let achQueue = [];
+      let achShowing = false;
+      function showAchToast() {
+        if (achShowing || !achQueue.length) return;
+        achShowing = true;
+        const a = achQueue.shift();
+        const t = $('achToast');
+        if (!t) { achShowing = false; return; }
+        const skinName = a.skin ? ((SKINS.find(x => x.id === a.skin) || {}).name || '') : '';
+        t.innerHTML = `🏅 업적 달성!<br>${a.ico} ${escapeHtml(a.n)}${a.r ? ' · ⭐ +' + a.r : ''}${skinName ? '<br>🎁 스킨 획득: ' + escapeHtml(skinName) : ''}`;
+        t.classList.add('show');
+        try { sfx('quizOk'); } catch (err) { /* 무시 */ }
+        setTimeout(() => {
+          t.classList.remove('show');
+          setTimeout(() => { achShowing = false; showAchToast(); }, 500);
+        }, 2800);
+      }
+
+      function checkAch() {
+        try {
+          // 한 판 안의 최고 기록을 누적 통계에 반영
+          if (S) {
+            if ((S.best || 0) > (astats.bestCombo || 0)) { astats.bestCombo = S.best; astatsDirty = true; }
+            const sc = Math.round(S.score || 0);
+            if (sc > (astats.bestScore || 0)) { astats.bestScore = sc; astatsDirty = true; }
+            if ((S.feverN || 0) > (astats.feverRun || 0)) { astats.feverRun = S.feverN; astatsDirty = true; }
+          }
+          let gained = false;
+          ACH.forEach(a => {
+            if (achv.includes(a.id)) return;
+            if (a.v() >= a.g) {
+              achv.push(a.id);
+              starBank += a.r;
+              if (a.skin && !ownedSkins.includes(a.skin)) ownedSkins.push(a.skin);
+              gained = true;
+              achQueue.push(a);
+            }
+          });
+          if (gained) {
+            sv('achv', achv);
+            persistSkinState();
+          }
+          if (gained || astatsDirty) {
+            sv('astats', astats);
+            astatsDirty = false;
+          }
+          if (gained) showAchToast();
+        } catch (err) { /* 업적 오류가 게임을 멈추지 않게 */ }
+      }
+
+      function openAch(onClose) {
+        const el = $('ovAch');
+        if (!el) return;
+        checkAch();
+        const done = ACH.filter(a => achv.includes(a.id)).length;
+        const total = ACH.reduce((s2, a) => s2 + (achv.includes(a.id) ? a.r : 0), 0);
+        const rows = ACH.map(a => {
+          const ok = achv.includes(a.id);
+          const cur = Math.min(a.v(), a.g);
+          const pct = Math.round(cur / a.g * 100);
+          return `<div class="ach-row ${ok ? 'done' : 'lock'}">
+            <div class="ach-ico">${a.ico}</div>
+            <div style="flex:1;min-width:0"><b style="color:${ok ? 'var(--gold)' : '#fff'}">${escapeHtml(a.n)}</b> ${ok ? '✅' : ''}
+              <div style="font-size:11px;opacity:.8">${escapeHtml(a.d)}</div>
+              ${ok ? '' : `<div class="ach-bar"><i style="width:${pct}%"></i></div><div style="font-size:10px;opacity:.6">${cur.toLocaleString()} / ${a.g.toLocaleString()}</div>`}
+            </div>
+            <div style="flex:none;font-weight:800;color:${ok ? 'var(--gold)' : '#9fb4d8'};font-size:13px;text-align:right">${a.r ? '⭐ ' + a.r : ''}${a.skin ? '<div style="font-size:11px">🎁 스킨</div>' : ''}</div>
+          </div>`;
+        }).join('');
+        el.innerHTML = `
+          <div class="badge">ACHIEVEMENTS</div>
+          <h2>🏅 업적</h2>
+          <p style="margin:2px 0">달성 <b style="color:var(--gold)">${done}/${ACH.length}</b> · 받은 보상 <b style="color:var(--gold)">⭐ ${total}</b> <span style="opacity:.7">(달성하면 별이 자동으로 지급돼요)</span></p>
+          <div style="max-width:480px;margin:6px auto;width:100%">${rows}</div>
+          <button id="achClose">닫기</button>
+        `;
+        el.style.display = 'flex';
+        el.classList.add('show');
+        el.scrollTop = 0;
+        $('achClose').onclick = () => {
+          el.classList.remove('show');
+          el.style.display = 'none';
+          if (onClose) onClose();
+        };
+      }
+
       function renderFullRankHtml() {
         const title = isGlobalRank ? '🌐 실시간 글로벌 순위표' : '🏆 내 기기 순위표';
         const me = normalizeNickKey(nick);
@@ -1180,6 +1493,170 @@
       ];
 
       // 행성별로 최근에 낸 문제를 기억해 같은 문제가 연달아 나오지 않게 함 (판이 바뀌어도 유지)
+      // 행성과 상관없이 나오는 일반 과학 문제 (물리·화학·생물·지구과학) / 형식: [문제, 정답, 오답1, 오답2]
+      const GQ = [
+        // 물리
+        ['빛의 속도는 대략 얼마일까?', '초속 약 30만 km', '초속 약 3만 km', '초속 약 300 km'],
+        ['소리가 전달되려면 반드시 필요한 것은?', '매질', '진공', '빛'],
+        ['물체가 힘을 받지 않으면 정지해 있거나 등속 직선 운동을 한다는 법칙은?', '관성의 법칙', '작용 반작용의 법칙', '가속도의 법칙'],
+        ['힘 = 질량 × 가속도 로 나타내는 법칙은?', '뉴턴의 운동 제2법칙', '뉴턴의 운동 제1법칙', '뉴턴의 운동 제3법칙'],
+        ['전류의 단위는?', '암페어(A)', '볼트(V)', '옴(Ω)'],
+        ['전압 = 전류 × 저항 으로 나타내는 법칙은?', '옴의 법칙', '훅의 법칙', '파스칼의 법칙'],
+        ['높은 곳에 있는 물체가 가지는 에너지는?', '위치 에너지', '운동 에너지', '열에너지'],
+        ['떨어지는 물체의 위치 에너지가 줄어들면서 늘어나는 에너지는?', '운동 에너지', '화학 에너지', '핵에너지'],
+        ['볼록 렌즈는 빛을 어떻게 굴절시킬까?', '한 점으로 모은다', '넓게 퍼뜨린다', '반사시킨다'],
+        ['거울에 빛이 부딪혀 되돌아 나오는 현상은?', '반사', '굴절', '회절'],
+        ['소리의 높낮이를 결정하는 것은?', '진동수', '진폭', '속도'],
+        ['소리의 크기를 결정하는 것은?', '진폭', '진동수', '파장'],
+        ['자석의 같은 극끼리 가까이 하면 어떻게 될까?', '서로 밀어낸다', '서로 끌어당긴다', '아무 일도 없다'],
+        ['열이 물체 안에서 이웃한 입자를 통해 전달되는 방식은?', '전도', '대류', '복사'],
+        ['태양의 열이 지구까지 오는 방식은?', '복사', '전도', '대류'],
+        ['단위 시간 동안 이동한 거리를 나타내는 양은?', '속력', '가속도', '질량'],
+        ['지구 표면에서 물체를 지구 중심 쪽으로 당기는 힘은?', '중력', '마찰력', '탄성력'],
+        ['물체의 질량은 달에 가져가도 어떻게 될까?', '변하지 않는다', '6배가 된다', '6분의 1이 된다'],
+        ['전기 회로에서 전류가 흐를 수 있는 연결 방식은?', '닫힌 회로', '열린 회로', '끊어진 회로'],
+        ['물에 뜬 물체가 받는 위로 향하는 힘은?', '부력', '장력', '마찰력'],
+        // 화학
+        ['물의 화학식은?', 'H₂O', 'CO₂', 'O₂'],
+        ['이산화 탄소의 화학식은?', 'CO₂', 'CO', 'H₂O'],
+        ['원자의 중심에 있으며 양(+)전하를 띤 입자는?', '원자핵', '전자', '중성자 구름'],
+        ['원자핵 주위를 도는 음(-)전하 입자는?', '전자', '양성자', '중성자'],
+        ['산성 용액에 BTB 용액을 떨어뜨리면 무슨 색일까?', '노란색', '파란색', '초록색'],
+        ['염기성 용액에 페놀프탈레인 용액을 떨어뜨리면 무슨 색일까?', '붉은색', '무색', '노란색'],
+        ['pH 7인 용액은?', '중성', '산성', '염기성'],
+        ['물질이 열을 받아 고체에서 액체로 변하는 현상은?', '융해', '응고', '기화'],
+        ['액체가 기체로 변하는 현상은?', '기화', '액화', '승화'],
+        ['고체가 액체를 거치지 않고 바로 기체가 되는 현상은?', '승화', '응고', '융해'],
+        ['주기율표에서 가로줄을 무엇이라 할까?', '주기', '족', '계'],
+        ['공기 중에서 가장 많은 기체는?', '질소', '산소', '이산화 탄소'],
+        ['물질이 산소와 빠르게 반응하며 빛과 열을 내는 현상은?', '연소', '부식', '중화'],
+        ['산과 염기가 만나 물과 염을 만드는 반응은?', '중화 반응', '연소 반응', '산화 반응'],
+        ['한 가지 원소로만 이루어진 순물질은?', '원소(홑원소 물질)', '화합물', '혼합물'],
+        ['소금물처럼 여러 물질이 섞여 있는 것은?', '혼합물', '순물질', '원소'],
+        ['원자 번호는 무엇의 수와 같을까?', '양성자 수', '중성자 수', '질량수'],
+        ['철이 녹슬 때 철과 반응하는 기체는?', '산소', '질소', '헬륨'],
+        ['금속 중 상온에서 액체 상태인 것은?', '수은', '구리', '알루미늄'],
+        ['가장 가벼운 원소는?', '수소', '헬륨', '탄소'],
+        // 생물
+        ['식물이 빛에너지로 양분을 만드는 작용은?', '광합성', '호흡', '증산'],
+        ['광합성에서 식물이 흡수하는 기체는?', '이산화 탄소', '산소', '질소'],
+        ['세포에서 에너지를 만드는 세포 소기관은?', '미토콘드리아', '엽록체', '핵'],
+        ['식물 세포에만 있는 세포 소기관은?', '엽록체', '미토콘드리아', '리보솜'],
+        ['유전 정보를 담고 있는 물질은?', 'DNA', '포도당', '지방'],
+        ['사람의 혈액에서 산소를 운반하는 것은?', '적혈구', '백혈구', '혈소판'],
+        ['세균 등 병원체를 잡아먹어 몸을 지키는 혈액 성분은?', '백혈구', '적혈구', '혈장'],
+        ['사람의 심장은 몇 개의 방(심방·심실)으로 이루어져 있을까?', '4개', '2개', '3개'],
+        ['소화된 양분이 주로 흡수되는 기관은?', '소장', '위', '대장'],
+        ['생태계에서 스스로 양분을 만드는 생물은?', '생산자', '소비자', '분해자'],
+        ['죽은 생물을 분해하는 생물은?', '분해자', '생산자', '1차 소비자'],
+        ['사람의 염색체는 모두 몇 개일까?', '46개', '23개', '48개'],
+        ['자극을 받아들여 판단하고 명령을 내리는 신경계의 중심은?', '뇌와 척수', '말초 신경', '근육'],
+        ['세포 분열 중 몸이 자라는 데 쓰이는 분열은?', '체세포 분열', '감수 분열', '무성 생식'],
+        ['생물이 환경에 적응하며 오랜 시간에 걸쳐 변해 가는 것은?', '진화', '광합성', '항상성'],
+        ['체온을 일정하게 유지하는 것처럼 몸의 상태를 일정하게 유지하는 성질은?', '항상성', '유전', '적응'],
+        // 지구과학
+        ['지구의 자전으로 생기는 현상은?', '낮과 밤', '계절 변화', '달의 위상 변화'],
+        ['계절이 생기는 가장 큰 이유는?', '지구 자전축이 기울어 있어서', '지구와 태양의 거리가 변해서', '달이 지구를 돌아서'],
+        ['지구 표면이 여러 개의 판으로 나뉘어 움직인다는 이론은?', '판 구조론', '빅뱅 이론', '진화론'],
+        ['지진이 발생한 지하의 지점을 무엇이라 할까?', '진원', '진앙', '단층'],
+        ['마그마가 식어서 만들어진 암석은?', '화성암', '퇴적암', '변성암'],
+        ['지층이 쌓여 만들어지고 화석이 발견되는 암석은?', '퇴적암', '화성암', '변성암'],
+        ['대기권에서 기상 현상이 일어나는 층은?', '대류권', '성층권', '열권'],
+        ['오존층이 있는 대기권의 층은?', '성층권', '대류권', '중간권'],
+        ['바닷물이 달과 태양의 인력으로 주기적으로 높아지고 낮아지는 현상은?', '조석(밀물과 썰물)', '해일', '파도'],
+        ['달이 지구와 태양 사이에 들어와 태양을 가리는 현상은?', '일식', '월식', '조석'],
+        ['지구가 태양과 달 사이에 들어와 달이 가려지는 현상은?', '월식', '일식', '삭'],
+        ['별의 밝기를 나타내는 등급에서 숫자가 작을수록 어떨까?', '더 밝다', '더 어둡다', '더 멀다'],
+        ['태양계에서 가장 큰 행성은?', '목성', '토성', '해왕성'],
+        ['우리 은하의 모양은 어떤 은하일까?', '나선 은하', '타원 은하', '불규칙 은하'],
+        ['우주가 매우 뜨겁고 밀도 높은 상태에서 팽창해 시작되었다는 이론은?', '빅뱅 우주론', '판 구조론', '지구 중심설'],
+        ['지구에서 가장 가까운 별은?', '태양', '시리우스', '북극성'],
+        ['온실 효과를 일으키는 대표적인 기체는?', '이산화 탄소', '헬륨', '네온'],
+        ['화석 연료가 아닌 재생 에너지는?', '태양광', '석탄', '석유']
+      ];
+
+      // 행성 전용 문제 뒤에 일반 과학 문제를 모두 붙여서 문제가 훨씬 다양해짐
+      // 행성별 일반 과학 상식 문제 (각 행성 8문제씩 추가) / 형식: [문제, 정답, 오답1, 오답2]
+      const PX_Q = [
+        // 수성
+        [['태양에서 가장 가까운 행성은?', '수성', '금성', '화성'],
+         ['수성이 태양을 한 바퀴 도는 데 걸리는 시간은?', '약 88일', '약 365일', '약 225일'],
+         ['수성에는 위성이 몇 개 있을까?', '없다', '1개', '2개'],
+         ['수성은 태양계 행성 중 크기가 어떨까?', '가장 작다', '가장 크다', '지구와 같다'],
+         ['수성의 표면 모습과 가장 비슷한 천체는?', '달', '지구', '목성'],
+         ['수성의 대기는 어떨까?', '거의 없다', '두꺼운 이산화 탄소층이다', '산소가 풍부하다'],
+         ['수성의 중심에는 무엇이 큰 핵을 이루고 있을까?', '철', '수소', '얼음'],
+         ['수성이 한 번 자전하는 데 걸리는 시간은?', '약 59일', '약 24시간', '약 1년']],
+        // 금성
+        [['태양계에서 표면 온도가 가장 높은 행성은?', '금성', '수성', '화성'],
+         ['새벽 동쪽 하늘에서 밝게 보이는 금성을 부르는 이름은?', '샛별', '북극성', '혜성'],
+         ['금성의 크기는 지구와 비교해 어떨까?', '거의 비슷하다', '절반 정도다', '10배 크다'],
+         ['금성에는 위성이 몇 개 있을까?', '없다', '1개', '2개'],
+         ['금성의 자전 주기는 공전 주기보다?', '조금 길다', '훨씬 짧다', '정확히 같다'],
+         ['금성의 표면 온도는 약 몇 ℃일까?', '약 460℃', '약 100℃', '약 20℃'],
+         ['금성을 탐사한 미국의 탐사선은?', '마젤란', '보이저 1호', '큐리오시티'],
+         ['금성에서 보면 태양은 어느 쪽에서 뜰까?', '서쪽', '동쪽', '북쪽']],
+        // 지구
+        [['지구 표면에서 바다가 차지하는 비율은 약 얼마일까?', '약 70%', '약 30%', '약 50%'],
+         ['지구에는 자연 위성이 몇 개 있을까?', '1개', '2개', '없다'],
+         ['지구가 한 번 자전하는 데 걸리는 시간은?', '약 24시간', '약 365일', '약 1시간'],
+         ['지구가 태양을 한 바퀴 도는 데 걸리는 시간은?', '약 365일', '약 30일', '약 24시간'],
+         ['지구 자기장이 막아 주는 것은?', '태양에서 오는 대전 입자(태양풍)', '소리', '바람'],
+         ['오로라가 생기는 원인은?', '대전 입자가 대기와 충돌해서', '달빛이 반사돼서', '번개가 쳐서'],
+         ['지구 내부 구조를 바깥에서 안쪽으로 알맞게 나열한 것은?', '지각-맨틀-외핵-내핵', '맨틀-지각-내핵-외핵', '내핵-외핵-맨틀-지각'],
+         ['지구에 생명체가 살기 좋은 이유로 알맞은 것은?', '액체 상태의 물이 존재하는 적당한 거리에 있어서', '태양에서 가장 가까워서', '대기가 전혀 없어서']],
+        // 화성
+        [['태양계에서 가장 큰 화산이 있는 행성은?', '화성', '금성', '지구'],
+         ['화성의 별명은?', '붉은 행성', '푸른 행성', '고리 행성'],
+         ['화성에서 탐사 활동을 한 로버(탐사차)는?', '퍼서비어런스', '보이저', '갈릴레오'],
+         ['화성의 극지방 흰 모자(극관)를 이루는 물질은?', '드라이아이스와 물얼음', '용암', '모래'],
+         ['화성의 하루(자전 주기)는 지구와 비교해 어떨까?', '비슷하다(약 24.6시간)', '약 10배 길다', '약 절반 정도로 짧다'],
+         ['화성의 중력은 지구와 비교해 어떨까?', '약 38% 정도로 약하다', '지구와 같다', '지구의 2배다'],
+         ['화성이 태양을 한 바퀴 도는 데 걸리는 시간은?', '약 687일', '약 365일', '약 12년'],
+         ['화성의 거대한 협곡의 이름은?', '마리너 계곡', '그랜드 캐니언', '티콘 계곡']],
+        // 목성
+        [['태양계에서 가장 큰 행성은?', '목성', '토성', '지구'],
+         ['다음 중 목성의 갈릴레이 위성이 아닌 것은?', '타이탄', '이오', '유로파'],
+         ['목성이 한 번 자전하는 데 걸리는 시간은?', '약 10시간', '약 24시간', '약 3일'],
+         ['태양계에서 가장 큰 위성은?', '가니메데', '달', '이오'],
+         ['2016년부터 목성을 돌며 탐사한 탐사선은?', '주노', '마젤란', '캐시니'],
+         ['목성의 질량은 나머지 모든 행성을 합친 것보다?', '더 크다', '더 작다', '같다'],
+         ['목성이 태양을 한 바퀴 도는 데 걸리는 시간은?', '약 12년', '약 1년', '약 84년'],
+         ['표면이 얼음으로 덮여 있고 지하 바다가 있을 것으로 보는 목성의 위성은?', '유로파', '이오', '타이탄']],
+        // 토성
+        [['토성은 태양에서 몇 번째 행성일까?', '6번째', '5번째', '7번째'],
+         ['토성을 탐사한 탐사선은?', '캐시니', '주노', '마젤란'],
+         ['토성 고리 사이에 있는 큰 틈의 이름은?', '카시니 틈', '대적점', '마리너 계곡'],
+         ['맨눈으로 쉽게 볼 수 있는 가장 먼 행성은?', '토성', '해왕성', '천왕성'],
+         ['토성이 한 번 자전하는 데 걸리는 시간은?', '약 11시간', '약 24시간', '약 3일'],
+         ['위성이 가장 많이 확인된 행성은?', '토성', '지구', '수성'],
+         ['토성의 위성 타이탄의 특별한 점은?', '두꺼운 대기가 있다', '표면이 불타고 있다', '고리가 있다'],
+         ['토성 고리의 폭은 두께에 비해 어떨까?', '매우 넓지만 아주 얇다', '두껍고 좁다', '폭과 두께가 같다']],
+        // 천왕성
+        [['천왕성은 태양에서 몇 번째 행성일까?', '7번째', '6번째', '8번째'],
+         ['천왕성의 자전축은 약 몇 도 기울어져 있을까?', '약 98°', '약 23.5°', '약 0°'],
+         ['천왕성의 위성 이름은 주로 누구의 작품에서 땄을까?', '셰익스피어', '뉴턴', '갈릴레이'],
+         ['1986년 천왕성에 가까이 지나간 탐사선은?', '보이저 2호', '캐시니', '주노'],
+         ['대기 온도가 태양계에서 가장 낮게 측정된 행성은?', '천왕성', '해왕성', '토성'],
+         ['천왕성에도 고리가 있을까?', '있다', '없다', '위성만 있다'],
+         ['천왕성의 이름은 어느 신에서 왔을까?', '그리스 신화의 하늘의 신', '바다의 신', '전쟁의 신'],
+         ['천왕성은 지구와 비교해 크기가 어떨까?', '지름이 약 4배 크다', '지구와 같다', '지름이 절반이다']],
+        // 해왕성
+        [['태양계에서 가장 바깥쪽 행성은?', '해왕성', '천왕성', '토성'],
+         ['해왕성이 태양을 한 바퀴 도는 데 걸리는 시간은?', '약 165년', '약 29년', '약 12년'],
+         ['태양계에서 가장 빠른 바람이 부는 행성은?', '해왕성', '지구', '화성'],
+         ['해왕성의 이름은 어느 신에서 왔을까?', '바다의 신 넵튠', '하늘의 신', '태양의 신'],
+         ['1989년 해왕성에 가까이 지나간 탐사선은?', '보이저 2호', '마젤란', '퍼서비어런스'],
+         ['해왕성은 맨눈으로 볼 수 있을까?', '볼 수 없다', '쉽게 볼 수 있다', '새벽에만 볼 수 있다'],
+         ['해왕성의 가장 큰 위성은?', '트리톤', '타이탄', '이오'],
+         ['해왕성이 발견된 해는?', '1846년', '1781년', '1930년']],
+        // 삼체 행성은 일반 통합과학 문제만 사용
+        []
+      ];
+
+      Q.forEach((arr, i) => { Q[i] = arr.concat(PX_Q[i] || []); });
+      const PLANET_QN = Q.map(a => a.length);
+      Q.forEach((arr, i) => { Q[i] = arr.concat(GQ); });
       const qHist = {};
       function pickQuestionIndex(stage, avoid) {
         const n = Q[stage].length;
@@ -1190,7 +1667,12 @@
           seen.length = 0;
           for (let i = 0; i < n; i++) if (i !== avoid) pool.push(i);
         }
-        const qi = pool[(Math.random() * pool.length) | 0];
+        // 절반 정도는 그 행성 문제, 나머지는 일반 과학 문제에서 랜덤으로 고름
+        const own = pool.filter(i => i < PLANET_QN[stage]);
+        const gen = pool.filter(i => i >= PLANET_QN[stage]);
+        let src = pool;
+        if (own.length && gen.length) src = Math.random() < 0.45 ? own : gen;
+        const qi = src[(Math.random() * src.length) | 0];
         seen.push(qi);
         return qi;
       }
@@ -1324,6 +1806,9 @@
 
       let cards = [];
       let bossClear = [];
+      let achv = [];
+      let astats = {};
+      let astatsDirty = false;
       let runMode = { stage: 0, practice: false };
       let codexLog = [];
       let selectedDexStage = 0;
@@ -1344,7 +1829,8 @@
         { id: 'spock', name: '미스터 스파크', price: 300 },
         { id: 'walle', name: '월 이모', price: 400 },
         { id: 'et', name: '예티', price: 500 },
-        { id: 'vader', name: '다스 베이글스', price: 600 }
+        { id: 'vader', name: '다스 베이글스', price: 600 },
+        { id: 'rockraccoon', name: '바위 너구리', price: 0, ach: 'raccoon40', hint: '업적 보상 · 수성 보스와 40초 대치' }
       ];
 
       function normalizeSkinState() {
@@ -1688,6 +2174,10 @@
         codexLog = normalizeCodexList(ld('codexLog', []));
         const savedBC = ld('bossClear', []);
         bossClear = Array.isArray(savedBC) ? savedBC : [];
+        const savedAch = ld('achv', []);
+        achv = Array.isArray(savedAch) ? savedAch.filter(x => typeof x === 'string') : [];
+        const savedAS = ld('astats', {});
+        astats = (savedAS && typeof savedAS === 'object' && !Array.isArray(savedAS)) ? savedAS : {};
         normalizeSkinState();
       }
       function clearedStages() {
@@ -1789,6 +2279,11 @@
             const label = isTrisolaris ? (all40 ? '삼' : '🔒') : p.n[0];
             return `<i class="${has || (isTrisolaris && all40) ? 'on' : ''}" data-dex-idx="${i}" title="${p.n}${isTrisolaris ? (all40 ? ' (해금됨!)' : ' (도감 40/40 수집 시 해금)') : ' (도감 ' + pGot + '/5)'}" style="background:${bg};${sel}">${label}</i>`;
           }).join('');
+          const pracCleared = clearedStages().has(selectedDexStage);
+          const pracName = P[selectedDexStage].n;
+          const pracRowHtml = pracCleared
+            ? `<div style="margin:6px 0"><button class="go" id="startPracBtn">🎯 ${escapeHtml(pracName)} 연습 게임</button><div style="font-size:11px;opacity:.75;margin-top:2px">이 행성에서만 달려요 · 점수는 순위표에 기록되지 않아요 · 도감과 별은 모여요</div></div>`
+            : `<div style="margin:6px 0;font-size:12px;opacity:.7">🔒 ${escapeHtml(pracName)} 보스를 격파하면 이 행성에서 연습 게임을 할 수 있어요</div>`;
           const rk = renderRankRows(rank);
           const rkTitle = isGlobalRank ? '🌐 실시간 글로벌 순위표 TOP 5' : '🏆 최고 점수 순위표 TOP 5';
           const triStatus = all40
@@ -1804,6 +2299,7 @@
             <div id="nkErr" role="alert"></div>
             <div class="dex">${dex}</div>
             <div class="dex-detail" id="dexDetail">${renderCodexPanelHtml(selectedDexStage)}</div>
+            ${pracRowHtml}
             <div class="term-box">
               <div class="badge" id="rkHomeTitle" style="margin-bottom:3px">${rkTitle}</div>
               <div class="rk" id="rkHome">${rk}</div>
@@ -1812,12 +2308,36 @@
               <button class="go" id="st">미션 시작 (LAUNCH)</button>
               <button class="shop-btn" id="openShopHome">⭐ 별 상점 (${starBank}개 · ${escapeHtml(curSkinObj.name)})</button>
               <button class="shop-btn" id="openRankHome">🏆 순위표 전체 보기</button>
-              <button class="shop-btn" id="openPracHome">🎯 연습 모드 (보스 깬 행성)</button>
               <button class="shop-btn" id="openHelpHome">📖 게임 설명</button>
+              <button class="shop-btn" id="openAchHome">🏅 업적 (${achv.length}/${ACH.length})</button>
+              <button class="shop-btn" id="openChatHome">💬 전체 채팅</button>
             </div>
           `;
           homeEl.style.display = 'flex';
           homeEl.classList.add('show');
+
+          const openAchBtn = $('openAchHome');
+          if (openAchBtn) openAchBtn.onclick = () => openAch(() => {
+            const b = $('openAchHome');
+            if (b) b.textContent = `🏅 업적 (${achv.length}/${ACH.length})`;
+            const sb = $('openShopHome');
+            if (sb) sb.textContent = sb.textContent.replace(/\(\d+개/, `(${starBank}개`);
+          });
+
+          const openChatBtn = $('openChatHome');
+          if (openChatBtn) openChatBtn.onclick = () => {
+            const nkI = $('nk');
+            const nkE = $('nkErr');
+            const val = nkI ? nkI.value.trim() : '';
+            if (!val) {
+              if (nkE) nkE.textContent = '⚠ 채팅하려면 아이디를 먼저 입력해 주세요!';
+              return;
+            }
+            if (nkE) nkE.textContent = '';
+            nick = val;
+            sv('nick', nick);
+            openChat();
+          };
 
           const openHelpBtn = $('openHelpHome');
           if (openHelpBtn) openHelpBtn.onclick = () => {
@@ -1825,12 +2345,12 @@
             const sec = (t, body) => `<div class="term-box" style="text-align:left;margin:6px auto;max-width:360px"><div class="badge" style="margin-bottom:4px">${t}</div><div style="font-size:12.5px;line-height:1.6">${body}</div></div>`;
             ov.innerHTML = `
               <h2>📖 게임 설명</h2>
-              ${sec('🎮 조작법', `<b>점프</b>: 화면 터치(탭) / Space · ↑ · W (공중에서 한 번 더 누르면 2단 점프)<br><b>슬라이드</b>: 화면 길게 누르기 / ↓ · S<br><b>보스 공격</b>: 🔫 발사 버튼 / J · X · Z · Enter<br><b>소리 켜기/끄기</b>: M 키<br>상단 일시정지 버튼으로 멈출 수 있어요.`)}
+              ${sec('🎮 조작법', `<b>점프</b>: 화면 터치(탭) / Space · ↑ · W (공중에서 한 번 더 누르면 2단 점프)<br><b>슬라이드</b>: 화면 길게 누르기 / ↓ · S<br><b>보스 공격</b>: 🔫 발사 버튼 / J · X · Z · Enter<br><b>소리 켜기/끄기</b>: 일시정지 버튼 아래 🔊 버튼 (키보드는 M 키)<br>상단 일시정지 버튼으로 멈출 수 있어요.`)}
               ${sec('🪐 진행', `수성부터 해왕성까지 달리면서 외계 몹을 밟거나 피하고, ⭐ 별 조각과 도감 카드를 모아요. 거리 게이지가 차면 보스가 나오고, 보스를 잡으면 퀴즈로 다음 행성에 가요. 중간(50%)에도 퀴즈가 나와요. 행성마다 특별한 위험(화염, 번개 등)과 보너스 구간이 있어요. 하트는 3개이고 모두 잃으면 게임 오버예요.`)}
               ${sec('🔥 콤보 &amp; 피버', `몹을 잡거나 보스를 맞히면 콤보가 쌓여요. 콤보 100마다 점수 배율이 올라가요 (최대 ×5).<br>콤보가 <b>50의 배수</b>가 되면 <b>FEVER TIME</b> 10초! 그동안 점수와 별이 <b>2배</b>예요.`)}
               ${sec('💥 보스 데미지', `연속으로 맞히면 <b>k번째 명중에 k 데미지</b>가 들어가요 (최대 10).<br><b>10연속 명중</b>하면 큰 총이 장전돼서 다음 한 발이 <b>60 데미지</b>! 한 번 빗나가면 연속 기록이 0으로 돌아가요. 발사 버튼은 쿨타임이 있고, 큰 총은 조금 더 길어요. 보스마다 공격 패턴이 달라요.`)}
               ${sec('❓ 퀴즈', `행성마다 8문제 중 무작위로 나와요. 틀려도 하트는 안 깎여요. <b>연속 정답</b>이면 보너스 점수가 커져요 (200점부터 +100씩, 최대 700점). 맞히면 도감 카드를 얻어요.`)}
-              ${sec('⭐ 별 상점 &amp; 🎯 연습', `모은 별로 스킨을 사요. 스킨마다 보스에게 쏘는 공격과 큰 총 모양이 달라요. 보스를 깬 행성은 연습 모드로 그 행성만 달릴 수 있고, 연습 점수는 순위표에 안 올라가요.`)}
+              ${sec('⭐ 별 상점 &amp; 🎯 연습', `모은 별로 스킨을 사요. 스킨마다 보스에게 쏘는 공격과 큰 총 모양이 달라요. 보스를 깬 행성은 행성 탭을 누르면 나오는 '연습 게임' 버튼으로 그 행성만 달릴 수 있고, 연습 점수는 순위표에 안 올라가요.`)}
               <button class="go" id="helpClose">닫기</button>
             `;
             ov.style.display = 'flex';
@@ -1839,8 +2359,9 @@
             $('helpClose').onclick = () => { ov.classList.remove('show'); ov.style.display = 'none'; };
           };
 
-          const openPracBtn = $('openPracHome');
-          if (openPracBtn) openPracBtn.onclick = () => {
+          // 행성 탭에서 고른 행성의 연습 게임 버튼 (보스를 깬 행성만)
+          const pracBtn = $('startPracBtn');
+          if (pracBtn) pracBtn.onclick = () => {
             const nkI = $('nk');
             const nkE = $('nkErr');
             const val = nkI ? nkI.value.trim() : '';
@@ -1852,31 +2373,10 @@
             nick = val;
             sv('nick', nick);
             loadProfile();
-            const cl = clearedStages();
-            const ov = $('ovPractice');
-            ov.innerHTML = `
-              <div class="badge">🎯 PRACTICE MODE</div>
-              <h2>연습 모드</h2>
-              <p style="font-size:12px;opacity:.85">보스를 깬 행성에서만 달릴 수 있어요.<br>점수는 순위표에 기록되지 않고, 도감·별은 그대로 모여요.</p>
-              <div style="display:flex;flex-direction:column;gap:6px;max-width:320px;margin:8px auto">
-                ${P.slice(0, 8).map((pl, i) => cl.has(i)
-                  ? `<button class="go" data-prac="${i}">${escapeHtml(pl.n)} 연습</button>`
-                  : `<button disabled style="opacity:.45">🔒 ${escapeHtml(pl.n)} · 보스 격파 시 해금</button>`).join('')}
-                ${cl.has(8) ? `<button class="go" data-prac="8">${escapeHtml(P[8].n)} 연습</button>` : ''}
-              </div>
-              <button id="pracClose">닫기</button>
-            `;
-            ov.classList.add('show');
-            $('pracClose').onclick = () => ov.classList.remove('show');
-            ov.querySelectorAll('[data-prac]').forEach(b => {
-              b.onclick = () => {
-                const st = Number(b.getAttribute('data-prac'));
-                ov.classList.remove('show');
-                homeEl.classList.remove('show');
-                homeEl.style.display = 'none';
-                reset(st, true);
-              };
-            });
+            if (!clearedStages().has(selectedDexStage)) return;
+            homeEl.classList.remove('show');
+            homeEl.style.display = 'none';
+            reset(selectedDexStage, true);
           };
 
           const openRankHomeBtn = $('openRankHome');
@@ -1970,6 +2470,7 @@
 
       // 행성 진입 시 잠깐 뜨는 소개 창 (게임은 뒤에서 계속 진행, 약 4초)
       function showPlanetIntro(stageIdx) {
+        if (S) S.stageHurt = false;
         const pl = P[stageIdx] || P[0];
         const el = $('planetIntro');
         if (el) {
@@ -1984,6 +2485,7 @@
 
       function reset(startStage = 0, practice = false) {
         runMode = { stage: startStage, practice: !!practice };
+        bump('runs');
         S = {
           st: 'run',
           score: 0,
@@ -2034,6 +2536,7 @@
         p.recoil = big ? 14 : 8;
         B.bl.push({ x: PX + 36, y: by, big, sk: equippedSkin, v: (Math.random() * 3) | 0 });
         if (big) {
+          bump('big');
           B.bigReady = 0;
           B.bigFlying = 1;
           burst(PX + 40, by, 16, bigAura(equippedSkin)[1], 4.5);
@@ -2108,6 +2611,7 @@
       }
 
       window.addEventListener('keydown', e => {
+        if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; // 입력칸에서는 게임 키 무시
         if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
           e.preventDefault();
           jump();
@@ -2121,7 +2625,7 @@
           e.preventDefault();
           if (!e.repeat) playerFire();
         }
-        if (e.code === 'KeyM') snd = !snd;
+        if (e.code === 'KeyM') setSound(!snd);
       });
 
       window.addEventListener('keyup', e => {
@@ -2228,6 +2732,23 @@
         });
       }
 
+      // 소리 켜기/끄기 버튼 (설정은 브라우저에 기억)
+      function setSound(on) {
+        snd = !!on;
+        try { sv('snd', snd); } catch (err) { /* 무시 */ }
+        const b = $('soundBtn');
+        if (b) b.innerHTML = (snd ? '🔊' : '🔇') + '<span class="pt"> ' + (snd ? '소리 켬' : '소리 끔') + '</span>';
+      }
+      try { snd = ld('snd', true) !== false; } catch (err) { snd = true; }
+      setSound(snd);
+      const soundBtnEl = $('soundBtn');
+      if (soundBtnEl) {
+        soundBtnEl.addEventListener('click', () => {
+          soundBtnEl.blur();
+          setSound(!snd);
+        });
+      }
+
       const pauseBtnEl = $('pauseBtn');
       if (pauseBtnEl) {
         pauseBtnEl.addEventListener('click', () => {
@@ -2274,6 +2795,8 @@
               b.className = 'ok';
               // 연속 정답 보너스: 1연속 200점, 이후 100점씩 추가 (최대 700점)
               S.quizStreak = (S.quizStreak || 0) + 1;
+              bump('quizOk');
+              if (S.quizStreak > (astats.quizBest || 0)) { astats.quizBest = S.quizStreak; astatsDirty = true; }
               const qPts = 200 + 100 * Math.min(S.quizStreak - 1, 5);
               S.score += qPts;
               if (!mid) S.right++;
@@ -2335,8 +2858,29 @@
 
         S.score = Math.round(S.score);
         if (win) S.score += S.lives * 100;
+        checkAch();
 
-        if (!S.practice) saveBestScore(nick, S.score);
+        // 이 아이디의 이전 최고 기록 (저장하기 전에 확인)
+        let prevBest = 0;
+        let isRecord = false;
+        if (!S.practice) {
+          try {
+            const nk = normalizeNickKey(nick);
+            ld('rank', []).forEach(r => { if (normalizeNickKey(r.n) === nk) prevBest = Math.max(prevBest, Number(r.s) || 0); });
+          } catch (err) { prevBest = 0; }
+          isRecord = prevBest > 0 && S.score > prevBest;
+          saveBestScore(nick, S.score);
+        }
+        let recordHtml = '';
+        if (isRecord) {
+          const cols = ['#ffd34d', '#ff5c8a', '#5ce1ff', '#8dff9b', '#c58bff', '#ffffff'];
+          let dots = '';
+          for (let i = 0; i < 46; i++) {
+            dots += `<i class="rc-dot" style="left:${(Math.random() * 100).toFixed(1)}%;background:${cols[i % cols.length]};animation-duration:${(1.8 + Math.random() * 2).toFixed(2)}s;animation-delay:${(Math.random() * 2).toFixed(2)}s"></i>`;
+          }
+          recordHtml = `<div class="rc-wrap">${dots}</div><div class="record-banner">🏆 NEW RECORD! 🏆</div><div class="record-sub">내 최고 기록 갱신! ${prevBest}점 → ${S.score}점</div>`;
+          setTimeout(() => { sfx('quizOk'); setTimeout(() => sfx('bigHit'), 220); }, 150);
+        }
 
         const rk = renderRankRows(rank);
         const rkTitle = isGlobalRank ? '🌐 실시간 글로벌 순위표 TOP 5' : '🏆 최고 점수 순위표 TOP 5';
@@ -2344,6 +2888,7 @@
         $('ovEnd').classList.toggle('dead', !win);
         $('ovEnd').classList.toggle('win', !!win);
         $('ovEnd').innerHTML = `
+          ${recordHtml}
           ${win ? '' : '<div class="dead-banner">💀 GAME OVER</div><div class="dead-sub">하트를 모두 잃었어요 · 이번 도전이 끝났어요</div>'}
           <div class="badge">${win ? 'SOLAR SYSTEM EXPEDITION COMPLETE' : 'SIGNAL LOST // MISSION TERMINATED'}</div>
           <h2>${S.practice ? (win ? '🎯 연습 완료!' : '🎯 연습 종료') : (win ? '🎉 태양계 완주!' : '💥 탐사 종료')}</h2>${S.practice ? '<p style="color:var(--ok)">연습 모드: 점수는 순위표에 기록되지 않았어요</p>' : ''}
@@ -2422,7 +2967,7 @@
           const rows = SKINS.map(sk => {
             const owned = ownedSkins.includes(sk.id);
             const isEq = equippedSkin === sk.id;
-            const canBuy = !owned && starBank >= sk.price;
+            const canBuy = !owned && !sk.ach && starBank >= sk.price;
             let actionBtn = '';
             if (isEq) {
               actionBtn = `<button class="ok" disabled>착용 중</button>`;
@@ -2430,6 +2975,8 @@
               actionBtn = `<button data-equip="${sk.id}">착용하기</button>`;
             } else if (canBuy) {
               actionBtn = `<button class="go" data-buy="${sk.id}">구매 (${sk.price}⭐)</button>`;
+            } else if (sk.ach) {
+              actionBtn = `<button disabled>🔒 업적</button>`;
             } else {
               actionBtn = `<button disabled>${sk.price}⭐ 필요</button>`;
             }
@@ -2438,7 +2985,7 @@
               <div class="shop-item ${isEq ? 'eq' : ''} ${previewSkinId === sk.id ? 'pv' : ''}" data-pv="${sk.id}">
                 <div>
                   <div style="font-weight:700;color:#fff">${escapeHtml(sk.name)}</div>
-                  <div style="color:${owned ? 'var(--ok)' : 'var(--gold)'};font-family:ui-monospace,monospace">${sk.price === 0 ? '기본 제공' : sk.price + ' ⭐'}${owned ? ' · 보유함' : ''}</div>
+                  <div style="color:${owned ? 'var(--ok)' : 'var(--gold)'};font-family:ui-monospace,monospace">${sk.ach ? (owned ? '업적 보상' : escapeHtml(sk.hint || '업적 보상')) : (sk.price === 0 ? '기본 제공' : sk.price + ' ⭐')}${owned ? ' · 보유함' : ''}</div>
                 </div>
                 ${actionBtn}
               </div>
@@ -2526,6 +3073,8 @@
       function feverCheck() {
         if (S.combo > 0 && S.combo % 50 === 0) {
           S.fever = FEVER_FRAMES;
+          S.feverN = (S.feverN || 0) + 1;
+          bump('fevers');
           S.pops.push({ x: PX + 30, y: GY - 90, l: 80, s: '🔥 FEVER TIME! ×2' });
           addRing(PX + 14, S.p.y + 26, 70, '#ff9d3b');
           burst(PX + 14, S.p.y + 26, 30, '#ffbe42', 5);
@@ -2538,6 +3087,7 @@
         // 콤보는 오직 데미지를 입었을 때만 0으로 초기화됨
         S.combo = 0;
         S.lives--;
+        S.stageHurt = true;
         p.inv = 90;
         S.shake = 16;
         burst(cx, cy, 24, '#ff5238', 4.8);
@@ -2582,6 +3132,61 @@
           }
         }
         return true;
+      }
+
+      // 움직이는 장애물과 가만히 있는 아이템(별·도감)이 겹치지 않게: 앞으로 겹치게 될 아이템은 만들지 않음
+      function threatBox(e) {
+        // 반환: [x왼쪽, 폭, y위, y아래, 속도배율]
+        const sp = 6.5 + S.stage * 0.35;
+        if (e.t === 'r') return [e.x, e.w, GY - e.h, GY, sp];
+        if (e.t === 'b') return [e.x, e.w, 0, GY - 34, sp];
+        if (e.t === 'f') return [e.x - e.r, e.r * 2, GY - 84 - e.r - 6, GY - 84 + e.r + 6, sp * 1.5];
+        if (e.t === 'm') {
+          let y0 = GY - e.h - 46, y1 = GY;
+          if (e.ty === 'f') { y0 = e.cy - 22 - e.h / 2; y1 = e.cy + 22 + e.h / 2; }
+          else if (e.ty === 'g') y0 = GY - e.h;
+          return [e.x, e.w, y0, y1, sp + e.ex];
+        }
+        if (e.t === 'h') {
+          const v = sp * (e.sm || 1);
+          switch (e.k) {
+            case 'flare': return [e.x, e.w, GY - 110, GY, v];
+            case 'lightning': return [e.x, e.w, 0, GY - 50, v];
+            case 'tsunami': return [e.x, e.w, GY - e.h - 10, GY, v];
+            case 'sandstorm': return [e.x, e.w, GY - 85, GY - 28, v];
+            case 'icespike': return [e.x, e.w, GY - 90, GY, v];
+            case 'gust': return [e.x, e.w, e.y - e.hh - 4, e.y + e.hh + 4, v];
+            case 'shards': return [e.x - e.r, e.r * 2, e.by - e.amp - e.r, e.by + e.amp + e.r, v];
+            case 'acid': return [e.x - e.r, e.r * 2, 0, GY, v];
+          }
+        }
+        return null;
+      }
+      function itemHitsThreat(it, th) {
+        const sp = 6.5 + S.stage * 0.35;
+        const ri = it.t === 'c' ? 24 : 16;
+        if (it.y + ri < th[2] || it.y - ri > th[3]) return false;
+        const T = Math.max(0, (it.x - PX) / sp);        // 아이템이 플레이어 위치에 닿을 때까지의 시간
+        const d0 = th[0] - it.x;                          // 시작 시 (장애물 왼쪽 - 아이템 x)
+        const d1 = d0 + (sp - th[4]) * T;                 // 끝날 때
+        const lo = Math.min(d0, d1), hi = Math.max(d0, d1);
+        return hi > -th[1] - ri && lo < ri;
+      }
+      function cleanOverlap(n0) {
+        const isItem = e => !e.d && (e.t === 's' || e.t === 'c');
+        const rm = new Set();
+        for (let i = 0; i < S.ents.length; i++) {
+          const a = S.ents[i];
+          if (!isItem(a)) continue;
+          for (let j = 0; j < S.ents.length; j++) {
+            if (i < n0 && j < n0) continue;             // 둘 다 예전 것이면 이미 검사했음
+            const b = S.ents[j];
+            if (b.d || b === a) continue;
+            const th = threatBox(b);
+            if (th && itemHitsThreat(a, th)) { rm.add(i); break; }
+          }
+        }
+        if (rm.size) S.ents = S.ents.filter((e, i) => !rm.has(i));
       }
 
       function spawn() {
@@ -2858,6 +3463,7 @@
           p.on = 0;
           p.j = 1;
           S.combo++;
+          bump('mobs');
           S.best = Math.max(S.best, S.combo);
           feverCheck();
           const fv = S.fever > 0 ? 2 : 1;
@@ -3022,6 +3628,11 @@
         }
 
         B.t += k;
+        // 업적: 수성 보스와 대치한 시간(초) - 보스가 살아 있는 동안만 기록
+        if (S.stage === 0 && B.hp > 0 && !B.dead) {
+          const sec = Math.floor(B.t / 60);
+          if (sec > (astats.mercuryBest || 0)) { astats.mercuryBest = Math.min(sec, 40); astatsDirty = true; }
+        }
         B.x += (650 - B.x) * 0.04 * k;
         B.y = GY - 85 + Math.sin(B.t * 0.05) * 25;
         if (B.hit > 0) B.hit -= k;
@@ -3168,6 +3779,8 @@
         if (B.hp <= 0 && !B.dead) {
           B.dead = DEAD_TOTAL;
           if (!bossClear.includes(S.stage)) { bossClear.push(S.stage); sv('bossClear', bossClear); }
+          if (!S.stageHurt) bump('noHit');
+          checkAch();
           B.ps = [];
           B.bm = [];
           burst(B.x, B.y, 30, BC[S.stage], 4.5);
@@ -3260,6 +3873,8 @@
         if (S.banner > 0) S.banner -= k;
         if (S.fever > 0 && (S.st === 'run' || S.st === 'boss')) S.fever -= k;
         if (S.intro > 0 && (S.st === 'run' || S.st === 'boss')) S.intro -= k;
+        S.achT = (S.achT || 0) + k;
+        if (S.achT > 30) { S.achT = 0; checkAch(); }
 
         if (S.st === 'boss') return bossUpdate(k);
         if (S.st !== 'run') return;
@@ -3286,7 +3901,9 @@
           S.hzAt = Math.max(S.hzAt, S.dist + 900);
           const busyB = S.ents.some(e => !e.d && e.x > 300 && (e.t === 'r' || e.t === 'b' || e.t === 'f' || e.t === 'm' || e.t === 'h'));
           if (!busyB) {
+            const bn0 = S.ents.length;
             spawnBonus(bonusKind);
+            cleanOverlap(bn0);
             S.bonusDone = 1;
             S.spawnAt = Math.max(S.spawnAt, S.dist + 1500);
             S.hzAt = Math.max(S.hzAt, S.dist + 1700);
@@ -3298,7 +3915,8 @@
           S.spawnAt = Math.max(S.spawnAt, S.dist + 900);
           const busy = S.ents.some(e => !e.d && e.x > 300 && (e.t === 'r' || e.t === 'b' || e.t === 'f' || e.t === 'm' || e.t === 'h'));
           if (!busy) {
-            if (spawnHazard()) S.hzAt = S.dist + 1100 + Math.random() * 600;
+            const hn0 = S.ents.length;
+            if (spawnHazard()) { S.hzAt = S.dist + 1100 + Math.random() * 600; cleanOverlap(hn0); }
             else S.hzAt = S.dist + 40;
           }
         }
@@ -3309,6 +3927,8 @@
           if (!fairOk(n0)) {
             S.ents.length = n0;
             S.spawnAt = S.dist + 40;
+          } else {
+            cleanOverlap(n0);
           }
         }
 
@@ -3406,6 +4026,7 @@
               const fv = S.fever > 0 ? 2 : 1;
               const bv = e.bv || 1;
               S.stars += fv * bv;
+              bump('stars', fv * bv);
               starBank += fv * bv;
               persistSkinState();
               const m = Math.min(5, 1 + Math.floor(S.combo / 100));
@@ -4298,6 +4919,102 @@
             ctx.arc(ex + 1, 7, 2.2, 0, Math.PI * 2);
             ctx.fill();
           });
+        } else if (sk === 'rockraccoon') {
+          // 바위 너구리(오리지널): 회색 털·눈가 가면무늬·줄무늬 꼬리 + 등과 어깨의 바위 갑옷
+          ctx.save();
+          ctx.translate(11, 30);
+          ctx.rotate(-0.5 + Math.sin(p.run * 2) * 0.12);
+          const ringC = ['#9a9187', '#3b352f', '#9a9187', '#3b352f', '#9a9187'];
+          for (let i = 0; i < 5; i++) {
+            ctx.fillStyle = ringC[i];
+            ctx.beginPath();
+            ctx.ellipse(-3 - i * 3.4, 1 + Math.sin(i) * 0.8, 4.3 - i * 0.3, 3.7 - i * 0.25, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          const rcLeg = (ox, delta, dark) => {
+            const kx = ox + delta * 0.45;
+            const fx = ox + delta;
+            ctx.strokeStyle = dark ? '#4d4740' : '#6b635a';
+            ctx.lineWidth = 5.5;
+            ctx.beginPath();
+            ctx.moveTo(ox, 33);
+            ctx.lineTo(kx, 40);
+            ctx.lineTo(fx, 46);
+            ctx.stroke();
+            ctx.fillStyle = '#2e2a26';
+            ctx.beginPath();
+            ctx.ellipse(fx + 2, 46.5, 5, 2.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          };
+          rcLeg(13, -legA, true);
+          rcLeg(20, legA, false);
+          const rcBody = ctx.createLinearGradient(10, 15, 26, 35);
+          rcBody.addColorStop(0, '#9b9288');
+          rcBody.addColorStop(1, '#5d564e');
+          ctx.fillStyle = rcBody;
+          ctx.beginPath();
+          ctx.ellipse(18, 25, 9, 10.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#d9d2c6';
+          ctx.beginPath();
+          ctx.ellipse(21, 27, 4.8, 6.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 등에 붙은 바위 갑옷 조각
+          ctx.fillStyle = '#7e858f';
+          ctx.beginPath();
+          ctx.moveTo(8, 18); ctx.lineTo(13, 15); ctx.lineTo(15, 21); ctx.lineTo(12, 26); ctx.lineTo(8, 25);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#5f6670';
+          ctx.beginPath();
+          ctx.moveTo(8, 26); ctx.lineTo(13, 27); ctx.lineTo(14, 32); ctx.lineTo(9, 33);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+          ctx.fillRect(10, 17, 2, 3);
+          // 귀
+          ctx.fillStyle = '#6b635a';
+          ctx.beginPath(); ctx.arc(12.5, 1.8, 3.6, 0, Math.PI * 2); ctx.arc(25, 1.8, 3.6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#2b2623';
+          ctx.beginPath(); ctx.arc(12.5, 2.2, 1.7, 0, Math.PI * 2); ctx.arc(25, 2.2, 1.7, 0, Math.PI * 2); ctx.fill();
+          // 얼굴
+          const rcHead = ctx.createRadialGradient(17, 6, 2, 19, 8, 12);
+          rcHead.addColorStop(0, '#b9b0a4');
+          rcHead.addColorStop(1, '#756d63');
+          ctx.fillStyle = rcHead;
+          ctx.beginPath();
+          ctx.ellipse(19, 8.5, 10.5, 8.3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 눈가 가면 무늬
+          ctx.fillStyle = '#2b2623';
+          ctx.beginPath();
+          ctx.ellipse(19.5, 8, 9.2, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(16, 7.8, 2.2, 2.4, 0, 0, Math.PI * 2);
+          ctx.ellipse(23.5, 7.8, 2.2, 2.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#10100f';
+          ctx.beginPath();
+          ctx.arc(16.8, 8, 1.2, 0, Math.PI * 2);
+          ctx.arc(24.3, 8, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+          // 주둥이와 코
+          ctx.fillStyle = '#e4ddd0';
+          ctx.beginPath();
+          ctx.ellipse(24.5, 12, 4.2, 3, 0.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#1b1715';
+          ctx.beginPath();
+          ctx.ellipse(27.3, 10.8, 1.6, 1.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 머리 위 작은 바위 모자
+          ctx.fillStyle = '#7e858f';
+          ctx.beginPath();
+          ctx.moveTo(14, 1.2); ctx.lineTo(17, -2.4); ctx.lineTo(21.5, -2); ctx.lineTo(23.5, 1.4); ctx.lineTo(19, 2.4);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+          ctx.fillRect(17.5, -1.6, 2.2, 1.6);
         } else if (sk === 'et') {
           // ET: 길쭉한 두상·긴 목·가늘고 긴 사지 실루엣 + 발광 포인트
           const drawSlimLimb = (ox, delta, dark) => {
@@ -4757,7 +5474,7 @@
         }
 
         // 팔 / 보스전 레이저 블래스터
-        ctx.strokeStyle = sk === 'tesla' ? '#2a2f3d' : sk === 'einstein' ? '#6b7280' : sk === 'newton' ? '#a3243a' : sk === 'vader' ? '#1c2029' : sk === 'walle' ? '#d49d35' : sk === 'et' ? '#a87f5d' : '#e3ecf7';
+        ctx.strokeStyle = sk === 'tesla' ? '#2a2f3d' : sk === 'einstein' ? '#6b7280' : sk === 'newton' ? '#a3243a' : sk === 'rockraccoon' ? '#6b635a' : sk === 'vader' ? '#1c2029' : sk === 'walle' ? '#d49d35' : sk === 'et' ? '#a87f5d' : '#e3ecf7';
         ctx.lineWidth = sk === 'et' ? 3.5 : 5.5;
         ctx.beginPath();
         ctx.moveTo(18, 18);
@@ -4813,6 +5530,16 @@
             ctx.beginPath(); ctx.moveTo(34 + rx, 17.2); ctx.lineTo(35 + rx, 14.5); ctx.stroke();
             ctx.fillStyle = '#3fa34d';
             ctx.beginPath(); ctx.ellipse(37 + rx, 15.2, 2.6, 1.3, -0.5, 0, Math.PI * 2); ctx.fill();
+          } else if (sk === 'rockraccoon') {
+            // 손에 든 돌멩이
+            ctx.fillStyle = '#8f959e';
+            ctx.beginPath();
+            ctx.moveTo(30 + rx, 19.5); ctx.lineTo(34 + rx, 16.8); ctx.lineTo(39 + rx, 18); ctx.lineTo(40.5 + rx, 22); ctx.lineTo(37 + rx, 25); ctx.lineTo(31.5 + rx, 24.5);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#656b74';
+            ctx.beginPath(); ctx.moveTo(34 + rx, 22); ctx.lineTo(38 + rx, 21); ctx.lineTo(37 + rx, 24.6); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.fillRect(33 + rx, 18, 3, 1.6);
           } else if (sk === 'spock') {
             // 레이저 총: 손잡이 + 긴 총신 + 에너지 셀
             ctx.fillStyle = '#2b3140';
@@ -6144,7 +6871,8 @@
         walle: ['200,170,110', '#c8aa6e'],
         tesla: ['130,220,255', '#82dcff'],
         einstein: ['190,120,255', '#be78ff'],
-        newton: ['255,80,80', '#ff5050']
+        newton: ['255,80,80', '#ff5050'],
+        rockraccoon: ['170,176,186', '#b8bec8']
       };
       function bigAura(sk) { return BIG_AURA[sk] || BIG_AURA.default; }
 
@@ -6201,6 +6929,25 @@
           ctx.fillRect(x - 12, y - 2.5, 22, 5);
           ctx.fillStyle = '#00e5ff';
           ctx.fillRect(x - 8, y - 1, 16, 2);
+          return;
+        }
+        if (sk === 'rockraccoon') {
+          // 빙글빙글 도는 돌멩이
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.translate(x, y);
+          ctx.rotate(t * 0.25);
+          ctx.fillStyle = '#8f959e';
+          ctx.strokeStyle = '#4a4f57';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-6, -2); ctx.lineTo(-3, -6.5); ctx.lineTo(3, -6); ctx.lineTo(6.5, -1); ctx.lineTo(4, 5.5); ctx.lineTo(-2.5, 6); ctx.lineTo(-6.5, 2.5);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#656b74';
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(5, 1); ctx.lineTo(3, 5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+          ctx.fillRect(-3.5, -4.5, 3, 1.6);
+          ctx.restore();
           return;
         }
         if (sk === 'spock') {
@@ -6732,6 +7479,8 @@
             if (pb) {
               const want = (!paused && (S.st === 'run' || S.st === 'boss')) ? 'block' : 'none';
               if (pb.style.display !== want) pb.style.display = want;
+              const sb = $('soundBtn');
+              if (sb && sb.style.display !== want) sb.style.display = want;
             }
             const fb = $('fireBtn');
             if (fb) {
