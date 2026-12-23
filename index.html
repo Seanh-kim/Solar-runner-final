@@ -1159,6 +1159,11 @@
         }
       }
 
+      // 맥/데스크톱 브라우저는 '사용자가 직접 누른 순간'에만 소리를 허용하므로, 첫 터치·클릭·키 입력 때 오디오를 깨워 둠
+      ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click'].forEach(ev => {
+        window.addEventListener(ev, () => { try { getAC(); } catch (err) { /* 무시 */ } }, { passive: true });
+      });
+
       function sfx(type, param = 0) {
         if (!snd) return;
         try {
