@@ -615,6 +615,7 @@
     <div class="ov" id="ovHelp"></div>
     <div class="ov" id="ovChat"></div>
     <div class="ov" id="ovAch"></div>
+    <div class="ov" id="ovProfile"></div>
     <div id="achToast"></div>
     <div id="planetIntro"></div>
     <button id="fireBtn" aria-label="발사">🔫<br>발사</button>
@@ -660,7 +661,7 @@
       }
 
       // 아이디별 개인 저장 데이터(도감·카드·별·스킨)는 아이디마다 따로 저장
-      const PROFILE_KEYS = ['cards', 'codexLog', 'starBank', 'ownedSkins', 'equippedSkin', 'bossClear', 'achv', 'astats'];
+      const PROFILE_KEYS = ['cards', 'codexLog', 'starBank', 'ownedSkins', 'equippedSkin', 'bossClear', 'achv', 'astats', 'ownedIcons', 'equippedIcon'];
       function profileKey(key) {
         const who = String(nick || '').trim().toLowerCase();
         return (PROFILE_KEYS.includes(key) && who) ? key + '::' + who : key;
@@ -712,6 +713,24 @@
       let isGlobalRank = false;
       let globalRankUnsub = null;
 
+      // 프로필 아이콘 (순위표·채팅 이름 옆에 표시): price 0 = 처음부터 사용 가능
+      const PROFILE_ICONS = [
+        { ic: '🧑‍🚀', price: 0 }, { ic: '👽', price: 0 }, { ic: '🚀', price: 0 }, { ic: '🌍', price: 0 }, { ic: '⭐', price: 0 }, { ic: '🌙', price: 0 },
+        { ic: '🐹', price: 30 }, { ic: '🦔', price: 30 }, { ic: '🐧', price: 30 }, { ic: '🐱', price: 30 }, { ic: '🐶', price: 30 },
+        { ic: '🪐', price: 60 }, { ic: '🔥', price: 60 }, { ic: '☄️', price: 60 }, { ic: '🌈', price: 60 },
+        { ic: '🛸', price: 100 }, { ic: '🤖', price: 100 }, { ic: '🦊', price: 100 }, { ic: '🐼', price: 100 },
+        { ic: '🌌', price: 150 }, { ic: '🦄', price: 150 }, { ic: '🐉', price: 150 },
+        { ic: '👑', price: 300 }, { ic: '💎', price: 500 }
+      ];
+      const ICON_SET = new Set(PROFILE_ICONS.map(x => x.ic));
+      function safeIc(ic) { return (typeof ic === 'string' && ICON_SET.has(ic)) ? ic : ''; }
+      function iconPrefix(ic) { const v = safeIc(ic); return v ? v + ' ' : ''; }
+      function iconForName(name) {
+        const key = normalizeNickKey(name);
+        const r = (rank || []).find(x => normalizeNickKey(x.n) === key);
+        return r ? safeIc(r.ic) : '';
+      }
+
       function normalizeNickKey(name) {
         return String(name || '').trim().toLowerCase();
       }
@@ -727,7 +746,7 @@
           const score = Math.round(Number(item.s) || 0);
           const prev = bestMap.get(key);
           if (!prev || score > prev.s) {
-            bestMap.set(key, { n: cleanName, s: score });
+            bestMap.set(key, { n: cleanName, s: score, ic: safeIc(item.ic) });
           }
         }
         return [...bestMap.values()].sort((a, b) => b.s - a.s);
@@ -746,7 +765,7 @@
 
       function renderRankRows(list) {
         return list.slice(0, 5).map((r, i) =>
-          `<div class="rk-row"><span>${i + 1}. ${escapeHtml(r.n)}</span><span style="color:var(--ac);font-weight:700">${r.s}점</span></div>`
+          `<div class="rk-row"><span>${i + 1}. ${iconPrefix(r.ic)}${escapeHtml(r.n)}</span><span style="color:var(--ac);font-weight:700">${r.s}점</span></div>`
         ).join('') || '<div style="text-align:center;opacity:.65">아직 탐사 기록이 없어요</div>';
       }
 
@@ -830,7 +849,7 @@
               const dt = m.ts && m.ts.toDate ? m.ts.toDate() : null;
               if (dt) tm = String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
             } catch (err) { /* 무시 */ }
-            return `<div style="padding:3px 4px;${mine ? 'background:rgba(255,190,66,0.14);border-radius:6px;' : ''}"><b style="color:${mine ? 'var(--gold)' : 'var(--ac)'}">${escapeHtml(m.n)}</b> <span style="opacity:.45;font-size:10px">${tm}</span><br>${escapeHtml(m.t)}</div>`;
+            return `<div style="padding:3px 4px;${mine ? 'background:rgba(255,190,66,0.14);border-radius:6px;' : ''}">${iconPrefix(iconForName(m.n))}<b style="color:${mine ? 'var(--gold)' : 'var(--ac)'}">${escapeHtml(m.n)}</b> <span style="opacity:.45;font-size:10px">${tm}</span><br>${escapeHtml(m.t)}</div>`;
           }).join('') || '<div style="text-align:center;opacity:.6;padding:20px 8px">아직 메시지가 없어요. 첫 인사를 남겨 보세요! 👋</div>';
           if (near || !listEl.dataset.init) { listEl.scrollTop = listEl.scrollHeight; listEl.dataset.init = '1'; }
         };
@@ -998,6 +1017,93 @@
         };
       }
 
+
+      // 내 아이콘을 순위표(내 기기 + 글로벌)에 반영
+      async function syncMyIcon() {
+        const me = normalizeNickKey(nick);
+        if (!me) return;
+        try {
+          const list = ld('rank', []).map(r => (normalizeNickKey(r.n) === me ? { ...r, ic: equippedIcon } : r));
+          sv('rank', dedupeAndSortRank(list));
+          rank = rank.map(r => (normalizeNickKey(r.n) === me ? { ...r, ic: equippedIcon } : r));
+          refreshRankUI();
+        } catch (err) { /* 무시 */ }
+        if (!isGlobalRank || !db || !fbUser) return;
+        try {
+          const ref = rankColRef().doc(idToDocKey(nick));
+          const snap = await ref.get();
+          if (snap.exists) await ref.update({ ic: equippedIcon });
+        } catch (err) { /* 무시 */ }
+      }
+
+      function openProfile(onClose) {
+        const el = $('ovProfile');
+        if (!el) return;
+        if (!ownedIcons.length) ownedIcons = [];
+        const owns = ic => ownedIcons.includes(ic) || PROFILE_ICONS.find(x => x.ic === ic).price === 0;
+        const render = (msg = '') => {
+          const cells = PROFILE_ICONS.map(x => {
+            const own = owns(x.ic);
+            const eq = equippedIcon === x.ic;
+            return `<button data-ic="${x.ic}" style="margin:0;padding:6px 2px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;${eq ? 'outline:2px solid var(--gold);' : ''}${own ? '' : 'opacity:.8;'}">
+              <span style="font-size:26px;line-height:1.1">${x.ic}</span>
+              <span style="font-size:10px;color:${eq ? 'var(--gold)' : own ? 'var(--ok)' : '#9fb4d8'}">${eq ? '사용 중' : own ? '보유' : '⭐ ' + x.price}</span>
+            </button>`;
+          }).join('');
+          el.innerHTML = `
+            <div class="badge">PROFILE</div>
+            <h2>🙂 프로필 선택</h2>
+            <p style="margin:2px 0">순위표와 채팅의 <b>이름 옆</b>에 표시돼요 · 보유 별 <b style="color:var(--gold)">⭐ ${starBank}</b></p>
+            <div class="term-box" style="max-width:420px;margin:6px auto">
+              <div style="font-size:12px;opacity:.75">미리보기</div>
+              <div style="font-size:16px;font-weight:800;margin-top:2px">${iconPrefix(equippedIcon)}${escapeHtml(nick || '내 아이디')}</div>
+            </div>
+            ${msg}
+            <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-width:420px;margin:6px auto">${cells}</div>
+            <div style="display:flex;gap:8px;justify-content:center">
+              <button id="profNone">아이콘 없애기</button>
+              <button id="profClose">닫기</button>
+            </div>
+          `;
+          el.style.display = 'flex';
+          el.classList.add('show');
+          el.querySelectorAll('[data-ic]').forEach(b => {
+            b.onclick = () => {
+              const ic = b.getAttribute('data-ic');
+              const info = PROFILE_ICONS.find(x => x.ic === ic);
+              if (!info) return;
+              if (!owns(ic)) {
+                if (starBank < info.price) {
+                  render(`<p style="color:var(--danger);font-weight:700;margin:2px 0">별이 부족해요! (${starBank}/${info.price}⭐)</p>`);
+                  return;
+                }
+                starBank -= info.price;
+                ownedIcons.push(ic);
+                sv('ownedIcons', ownedIcons);
+                persistSkinState();
+                sfx('life');
+              }
+              equippedIcon = ic;
+              sv('equippedIcon', equippedIcon);
+              syncMyIcon();
+              render(`<p style="color:var(--ok);font-weight:700;margin:2px 0">✅ 프로필을 ${ic} 로 바꿨어요!</p>`);
+            };
+          });
+          $('profNone').onclick = () => {
+            equippedIcon = '';
+            sv('equippedIcon', '');
+            syncMyIcon();
+            render('<p style="color:var(--ac);font-weight:700;margin:2px 0">아이콘을 없앴어요.</p>');
+          };
+          $('profClose').onclick = () => {
+            el.classList.remove('show');
+            el.style.display = 'none';
+            if (onClose) onClose();
+          };
+        };
+        render();
+      }
+
       function renderFullRankHtml() {
         const title = isGlobalRank ? '🌐 실시간 글로벌 순위표' : '🏆 내 기기 순위표';
         const me = normalizeNickKey(nick);
@@ -1005,7 +1111,7 @@
         const rows = rank.slice(0, 50).map((r, i) => {
           const mine = me && normalizeNickKey(r.n) === me;
           return `<div class="rk-row" style="${mine ? 'background:rgba(255,190,66,0.16);border-radius:6px;padding:4px 6px;' : 'padding:4px 6px;'}">
-            <span>${i < 3 ? medal[i] : (i + 1) + '.'} ${escapeHtml(r.n)}${mine ? ' <b style="color:var(--gold)">(나)</b>' : ''}</span>
+            <span>${i < 3 ? medal[i] : (i + 1) + '.'} ${iconPrefix(r.ic)}${escapeHtml(r.n)}${mine ? ' <b style="color:var(--gold)">(나)</b>' : ''}</span>
             <span style="color:var(--ac);font-weight:700">${r.s}점</span></div>`;
         }).join('') || '<div style="text-align:center;opacity:.65;padding:10px">아직 탐사 기록이 없어요</div>';
         let myLine = '';
@@ -1106,7 +1212,7 @@
               const items = [];
               snap.forEach(doc => {
                 const d = doc.data();
-                if (d && d.n != null && d.s != null) items.push({ n: d.n, s: d.s });
+                if (d && d.n != null && d.s != null) items.push({ n: d.n, s: d.s, ic: safeIc(d.ic) });
               });
               rank = dedupeAndSortRank(items);
               refreshRankUI();
@@ -1127,7 +1233,9 @@
         const cleanScore = Math.round(Number(score) || 0);
         if (!cleanName) return;
 
-        const localList = dedupeAndSortRank([...ld('rank', []), { n: cleanName, s: cleanScore }]).slice(0, 100);
+        const myKey = normalizeNickKey(cleanName);
+        const localList = dedupeAndSortRank([...ld('rank', []), { n: cleanName, s: cleanScore, ic: equippedIcon }]).slice(0, 100)
+          .map(r => (normalizeNickKey(r.n) === myKey ? { ...r, ic: equippedIcon } : r));
         sv('rank', localList);
         rank = localList;
         refreshRankUI();
@@ -1137,15 +1245,18 @@
           const ref = rankColRef().doc(idToDocKey(cleanName));
           await db.runTransaction(async tx => {
             const snap = await tx.get(ref);
-            if (snap.exists && Number(snap.data().s || 0) >= cleanScore) return;
-            tx.set(ref, { n: cleanName, s: cleanScore, updatedAt: Date.now() });
+            if (snap.exists && Number(snap.data().s || 0) >= cleanScore) {
+              if ((snap.data().ic || '') !== equippedIcon) tx.update(ref, { ic: equippedIcon });
+              return;
+            }
+            tx.set(ref, { n: cleanName, s: cleanScore, ic: equippedIcon, updatedAt: Date.now() });
           });
         } catch (err) {
           try {
             const ref = rankColRef().doc(idToDocKey(cleanName));
             const snap = await ref.get();
             if (!snap.exists || Number(snap.data().s || 0) < cleanScore) {
-              await ref.set({ n: cleanName, s: cleanScore, updatedAt: Date.now() });
+              await ref.set({ n: cleanName, s: cleanScore, ic: equippedIcon, updatedAt: Date.now() });
             }
           } catch (err2) {}
         }
@@ -1848,6 +1959,8 @@
       let cards = [];
       let bossClear = [];
       let achv = [];
+      let ownedIcons = [];
+      let equippedIcon = '';
       let astats = {};
       let astatsDirty = false;
       let runMode = { stage: 0, practice: false };
@@ -2217,6 +2330,10 @@
         bossClear = Array.isArray(savedBC) ? savedBC : [];
         const savedAch = ld('achv', []);
         achv = Array.isArray(savedAch) ? savedAch.filter(x => typeof x === 'string') : [];
+        const savedOI = ld('ownedIcons', []);
+        ownedIcons = Array.isArray(savedOI) ? savedOI.filter(x => typeof x === 'string') : [];
+        const savedEI = ld('equippedIcon', '');
+        equippedIcon = (typeof savedEI === 'string' && ICON_SET.has(savedEI)) ? savedEI : '';
         const savedAS = ld('astats', {});
         astats = (savedAS && typeof savedAS === 'object' && !Array.isArray(savedAS)) ? savedAS : {};
         normalizeSkinState();
@@ -2336,7 +2453,10 @@
             <div class="badge">CELESTIAL ODYSSEY // SOLAR SYSTEM RUNNER</div>
             <h2>🚀 태양계 과학 러너</h2>
             <p>소행성·레이저 게이트·외계 개체와 달리기 중 등장하는 <b>도감 아이템(40종)</b>을 수집하고,<br>행성마다 보스를 격파한 뒤 과학 퀴즈를 풀어 8개 행성 도감을 완성하세요! ${triStatus}</p>
-            <input id="nk" maxlength="12" placeholder="탐험가 아이디 (필수)" value="${escapeHtml(nick)}" autocomplete="off">
+            <div style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:nowrap">
+              <input id="nk" maxlength="12" placeholder="탐험가 아이디 (필수)" value="${escapeHtml(nick)}" autocomplete="off" style="width:min(200px,56%);margin:4px 0 2px">
+              <button id="openProfHome" style="margin:2px 0;padding:6px 10px;min-width:0;white-space:nowrap">${equippedIcon || '🙂'} 프로필</button>
+            </div>
             <div id="nkErr" role="alert"></div>
             <div class="dex">${dex}</div>
             <div class="dex-detail" id="dexDetail">${renderCodexPanelHtml(selectedDexStage)}</div>
@@ -2356,6 +2476,22 @@
           `;
           homeEl.style.display = 'flex';
           homeEl.classList.add('show');
+
+          const openProfBtn = $('openProfHome');
+          if (openProfBtn) openProfBtn.onclick = () => {
+            const nkI = $('nk');
+            const nkE = $('nkErr');
+            const val = nkI ? nkI.value.trim() : '';
+            if (!val) {
+              if (nkE) nkE.textContent = '⚠ 프로필을 고르려면 아이디를 먼저 입력해 주세요!';
+              return;
+            }
+            if (nkE) nkE.textContent = '';
+            nick = val;
+            sv('nick', nick);
+            loadProfile();
+            openProfile(() => home());
+          };
 
           const openAchBtn = $('openAchHome');
           if (openAchBtn) openAchBtn.onclick = () => openAch(() => {
